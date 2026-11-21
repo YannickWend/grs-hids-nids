@@ -1,0 +1,7 @@
+*.image
+*.bin
+*.qcow2
+*.vmdk
+*.iso
+project-files/
+.DS_Store
