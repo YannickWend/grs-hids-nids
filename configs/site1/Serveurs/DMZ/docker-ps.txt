@@ -1,0 +1,8 @@
+CONTAINER ID   IMAGE                                COMMAND                  CREATED      STATUS         PORTS                                                                                          NAMES
+6b5731646fc8   wordpress-vulnerable-lab-wordpress   "docker-entrypoint.s…"   9 days ago   Up 8 minutes   0.0.0.0:31338->80/tcp, [::]:31338->80/tcp                                                      wpvl-wordpress
+81629506b7a8   phpmyadmin:5                         "/docker-entrypoint.…"   9 days ago   Up 8 minutes   0.0.0.0:31339->80/tcp, [::]:31339->80/tcp                                                      wpvl-pma
+642db72a2882   adminer:latest                       "entrypoint.sh docke…"   9 days ago   Up 8 minutes   0.0.0.0:31341->8080/tcp, [::]:31341->8080/tcp                                                  wpvl-adminer
+b18693aa90c6   memcached:1.6                        "docker-entrypoint.s…"   9 days ago   Up 8 minutes   0.0.0.0:31211->11211/tcp, [::]:31211->11211/tcp                                                wpvl-memcached
+e09cb403fa6f   redis:6                              "docker-entrypoint.s…"   9 days ago   Up 8 minutes   0.0.0.0:31379->6379/tcp, [::]:31379->6379/tcp                                                  wpvl-redis
+b7e4ee876ab6   mysql:5.7                            "docker-entrypoint.s…"   9 days ago   Up 8 minutes   33060/tcp, 0.0.0.0:31306->3306/tcp, [::]:31306->3306/tcp                                       wpvl-db
+98f3352f2d73   mailhog/mailhog:latest               "MailHog"                9 days ago   Up 8 minutes   0.0.0.0:31325->1025/tcp, [::]:31325->1025/tcp, 0.0.0.0:31340->8025/tcp, [::]:31340->8025/tcp   wpvl-mailhog

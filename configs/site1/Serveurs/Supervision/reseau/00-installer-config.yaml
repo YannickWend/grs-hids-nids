@@ -1,0 +1,15 @@
+# This is the network config written by 'subiquity'
+network:
+  version: 2
+  ethernets:
+    eth0:
+      match:
+        macaddress: 00:0c:29:ee:1f:74
+      set-name: eth0
+      dhcp4: false
+      addresses: [10.1.50.20/24]
+      routes:
+        - to: default
+          via: 10.1.50.252
+      nameservers:
+        addresses: [10.1.10.254]

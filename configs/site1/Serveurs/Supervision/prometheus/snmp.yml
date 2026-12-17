@@ -1,0 +1,51 @@
+auths:
+  grs_v2:
+    community: <SNMP_COMMUNITY>
+    version: 2
+
+modules:
+  cisco_qos:
+    walk:
+      - 1.3.6.1.4.1.9.9.166.1.5.1.1.2     # cbQosConfigIndex (objet -> config)
+      - 1.3.6.1.4.1.9.9.166.1.7.1.1.1     # cbQosCMName (nom de classe)
+      - 1.3.6.1.4.1.9.9.166.1.15.1.1.2    # cbQosCMPrePolicyPkt
+      - 1.3.6.1.4.1.9.9.166.1.15.1.1.7    # cbQosCMPrePolicyBitRate
+      - 1.3.6.1.4.1.9.9.166.1.15.1.1.11   # cbQosCMPostPolicyBitRate
+      - 1.3.6.1.4.1.9.9.166.1.15.1.1.13   # cbQosCMDropPkt
+    metrics:
+      - name: cbQosCMPrePolicyPkt
+        oid: 1.3.6.1.4.1.9.9.166.1.15.1.1.2
+        type: counter
+        help: Paquets arrives dans la classe (avant politique)
+        indexes: &idx
+          - labelname: cbQosPolicyIndex
+            type: gauge
+          - labelname: cbQosObjectsIndex
+            type: gauge
+        lookups: &lk
+          - labels: [cbQosPolicyIndex, cbQosObjectsIndex]
+            labelname: cbQosConfigIndex
+            oid: 1.3.6.1.4.1.9.9.166.1.5.1.1.2
+            type: gauge
+          - labels: [cbQosConfigIndex]
+            labelname: classe
+            oid: 1.3.6.1.4.1.9.9.166.1.7.1.1.1
+            type: DisplayString
+      - name: cbQosCMPrePolicyBitRate
+        oid: 1.3.6.1.4.1.9.9.166.1.15.1.1.7
+        type: gauge
+        help: Debit offert a la classe (bit/s)
+        indexes: *idx
+        lookups: *lk
+      - name: cbQosCMPostPolicyBitRate
+        oid: 1.3.6.1.4.1.9.9.166.1.15.1.1.11
+        type: gauge
+        help: Debit transmis par la classe (bit/s)
+        indexes: *idx
+        lookups: *lk
+      - name: cbQosCMDropPkt
+        oid: 1.3.6.1.4.1.9.9.166.1.15.1.1.13
+        type: counter
+        help: Paquets rejetes dans la classe
+        indexes: *idx
+        lookups: *lk

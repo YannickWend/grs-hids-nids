@@ -2,15 +2,17 @@
 
 # 🛡️ Projet GRS — Supervision, QoS et détection d'intrusion (HIDS/NIDS)
 
-**Réseau d'entreprise hiérarchique émulé sous GNS3 : segmentation, routage OSPF, QoS DiffServ, supervision SNMP et détection d'intrusion**
+**Réseau d'entreprise multi-sites émulé sous GNS3 : segmentation, routage OSPF, QoS DiffServ, supervision SNMP, VPN IPsec et détection d'intrusion**
 
-[![CI](https://github.com/<utilisateur>/<depot>/actions/workflows/ci.yml/badge.svg)](https://github.com/<utilisateur>/<depot>/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/<utilisateur>/<depot>?label=release)](https://github.com/<utilisateur>/<depot>/releases)
+[![CI](https://github.com/YannickWend/grs-hids-nids/actions/workflows/ci.yml/badge.svg)](https://github.com/YannickWend/grs-hids-nids/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/YannickWend/grs-hids-nids?label=release)](https://github.com/YannickWend/grs-hids-nids/releases)
 ![GNS3](https://img.shields.io/badge/GNS3-2.2-blue)
 ![Cisco IOS](https://img.shields.io/badge/Cisco-IOS%20(Dynamips)-1BA0D7)
 ![pfSense](https://img.shields.io/badge/pfSense-2.7.2-212121)
 ![Nagios](https://img.shields.io/badge/Nagios-Core%204.4-green)
 ![Cacti](https://img.shields.io/badge/Cacti-1.2.30-brightgreen)
+![Grafana](https://img.shields.io/badge/Grafana-Prometheus-F46800)
+![Suricata](https://img.shields.io/badge/Suricata-NIDS-EF3B2D)
 
 *ENIT — Département TIC — 3ᵉ année Télécommunications — Parcours Infrastructures Convergées & Cloud Computing — A.U. 2026-2027*
 
@@ -30,23 +32,24 @@
 - [Méthode de travail Git](#-méthode-de-travail-git)
 - [CI/CD et releases](#-cicd-et-releases)
 - [Feuille de route](#-feuille-de-route)
+- [Limites connues](#-limites-connues)
 - [Sécurité du dépôt](#-sécurité-du-dépôt)
-- [Auteur et encadrement](#-auteur-et-encadrement)
 
 ---
 
 ## 🎯 Contexte et objectifs
 
 Ce projet est réalisé dans le cadre du module **Gestion de Réseaux et de Services & Cloud Monitoring** (Thème 1 : HIDS/NIDS).
-Il consiste à construire, sous GNS3, le réseau du **site 1 (siège)** d'une entreprise, puis à le rendre **sûr, observable et maîtrisé** :
+Il consiste à construire, sous GNS3, le réseau d'une entreprise à **deux sites** (siège et agence) reliés par un opérateur, puis à le rendre **sûr, observable et maîtrisé** :
 
 | Axe | Objectif |
 |---|---|
-| **Réseau** | Architecture hiérarchique accès / distribution / cœur, VLAN, routage inter-VLAN, OSPF, redondance |
+| **Réseau** | Architecture hiérarchique accès / distribution / cœur sur chaque site, VLAN, routage inter-VLAN, OSPF, redondance |
+| **Interconnexion** | Liaison des deux sites à travers un opérateur simulé, tunnel **VPN IPsec IKEv2** entre les pare-feu |
 | **Qualité de service** | Différenciation du trafic par DiffServ : classification, marquage DSCP, files d'attente, mise en forme |
-| **Supervision** | Collecte SNMP, disponibilité et KPI avec Nagios, graphes de trafic avec Cacti, alertes |
-| **Sécurité** | Pare-feu pfSense, ACL, administration sécurisée, détection d'intrusion réseau (Suricata) et hôte (Wazuh) |
-| **Analyse** | Capture et analyse de trafic (Wireshark, tshark), centralisation des journaux |
+| **Supervision** | Collecte SNMP, disponibilité et KPI avec Nagios (alertes e-mail), graphes avec Cacti, métriques QoS par classe avec Prometheus et Grafana |
+| **Sécurité** | Pare-feu pfSense, DMZ, authentification centralisée RADIUS, ACL, administration sécurisée |
+| **Détection d'intrusion** | NIDS Suricata sur le pare-feu, cible vulnérable en DMZ, HIDS Wazuh |
 
 En parallèle, le dépôt sert de terrain d'apprentissage pour **Git, GitHub Actions, le versionnement sémantique et les releases**.
 
@@ -54,13 +57,25 @@ En parallèle, le dépôt sert de terrain d'apprentissage pour **Git, GitHub Act
 
 ## 🏗️ Architecture
 
+### Site 1 — Siège (10.1.0.0/16)
+
 | Couche | Équipements | Rôle |
 |---|---|---|
-| Bordure | FRW-A (pfSense) | Pare-feu, NAT, DNS, sortie Internet |
+| Bordure | FRW-A (pfSense) | Pare-feu, NAT, DNS, DMZ, sortie Internet, VPN IPsec, NIDS Suricata |
 | Routage | A-SW1, R1, R2 | Interconnexion vers le pare-feu, route par défaut, files d'attente QoS |
 | Cœur | A-CORE1, A-CORE2 | Commutation rapide de niveau 3, liens routés |
 | Distribution | A-DIST1, A-DIST2 | Passerelles des VLAN (SVI), routage inter-VLAN, marquage DSCP |
 | Accès | A-ACC1, A-ACC2 | Raccordement des postes et serveurs, trunks 802.1Q |
+| DMZ | Serveur WordPress (Docker) | Cible des scénarios d'attaque |
+| Services | VM de supervision | Nagios, Cacti, Prometheus, Grafana, FreeRADIUS, relais mail |
+
+### Site 2 — Agence (10.2.0.0/16)
+
+Même architecture à trois niveaux que le siège : pare-feu **FRW-B**, routeurs R3/R4, cœurs B-CORE1/2, distributions B-DIST1/2, accès B-ACC1/2.
+
+### Interconnexion des sites
+
+Les pare-feu sont reliés à travers un **opérateur simulé** (OP1, OP2) utilisant des plages de documentation (RFC 5737). Un tunnel **IPsec IKEv2** chiffre le trafic entre `10.1.0.0/16` et `10.2.0.0/16`.
 
 > Les commutateurs sont des Cisco 3725 équipés du module **NM-16ESW** (Dynamips). Le lien entre les cœurs est un EtherChannel de niveau 2 portant le VLAN de transit 107, l'EtherChannel de niveau 3 n'étant pas supporté par ce module.
 
@@ -68,24 +83,26 @@ En parallèle, le dépôt sert de terrain d'apprentissage pour **Git, GitHub Act
 
 ## 🌐 Plan d'adressage
 
-Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens existants) et /30 (liens point à point cœur–distribution).
+Bloc du siège : **10.1.0.0/16** ; bloc de l'agence : **10.2.0.0/16** (même découpage).
 
-### VLAN utilisateurs
+### VLAN du siège
 
 | VLAN | Nom | Réseau | Passerelle A-DIST1 | Passerelle A-DIST2 |
 |---|---|---|---|---|
 | 10 | ADMINISTRATION | 10.1.100.0/24 | 10.1.100.252 | 10.1.100.253 |
 | 20 | VOIX | 10.1.20.0/24 | 10.1.20.252 | 10.1.20.253 |
 | 30 | SERVEURS | 10.1.30.0/24 | 10.1.30.252 | 10.1.30.253 |
+| 40 | UTILISATEURS | 10.1.40.0/24 | 10.1.40.252 | 10.1.40.253 |
 | 50 | SUPERVISION | 10.1.50.0/24 | 10.1.50.252 | 10.1.50.253 |
 | 99 | MANAGEMENT | 10.1.99.0/24 | 10.1.99.252 | 10.1.99.253 |
 
-### Liens d'infrastructure
+### Liens d'infrastructure du siège
 
 | Lien | Réseau | Adresses |
 |---|---|---|
-| FRW-A em2 ↔ A-SW1 | 10.1.10.0/24 | FRW-A .254 · A-SW1 .1 |
-| A-SW1 ↔ R1 | 10.1.3.0/24 | R1 .1 |
+| FRW-A ↔ A-SW1 | 10.1.10.0/24 | FRW-A .254 · A-SW1 .1 |
+| FRW-A DMZ (em4) | 10.1.200.0/24 | FRW-A .254 · serveur .10 |
+| A-SW1 ↔ R1 | 10.1.3.0/24 | R1 .1 · A-SW1 .2 |
 | A-SW1 ↔ R2 | 10.1.5.0/24 | R2 .1 · A-SW1 .2 |
 | R1 ↔ R2 | 10.1.2.0/24 | — |
 | R1 ↔ A-CORE1 | 10.1.1.0/24 | R1 .254 · A-CORE1 .2 |
@@ -96,12 +113,21 @@ Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens exis
 | A-CORE1 ↔ A-DIST2 | 10.1.11.0/30 | .1 · .2 |
 | A-CORE2 ↔ A-DIST1 | 10.1.12.0/30 | .1 · .2 |
 
+### Interconnexion
+
+| Élément | Adresse |
+|---|---|
+| FRW-A (extrémité VPN) | 203.0.113.1 |
+| FRW-B (extrémité VPN) | 203.0.113.5 |
+| Réseaux protégés | 10.1.0.0/16 ↔ 10.2.0.0/16 |
+
 ### Serveurs et postes
 
 | Machine | VLAN | Adresse | Rôle |
 |---|---|---|---|
-| kali-1 | 50 | 10.1.50.10 | Poste d'administration, génération de trafic (Ostinato), tests |
-| Nagios / Cacti | 50 | 10.1.50.20 | Supervision SNMP et graphes |
+| Kali | 10 | 10.1.100.10 | Poste d'administration, génération de trafic (Ostinato), attaques de test |
+| VM de supervision | 50 | 10.1.50.20 | Nagios, Cacti, Prometheus, Grafana, FreeRADIUS, Postfix |
+| Serveur DMZ | DMZ | 10.1.200.10 | Lab WordPress vulnérable (cible NIDS) |
 | A-ACC1 / A-ACC2 | 99 | 10.1.99.11 / .12 | Adresses de gestion des commutateurs d'accès |
 
 📄 Le détail complet (ports, VLAN de transit, états) est dans [`docs/`](docs/).
@@ -111,31 +137,42 @@ Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens exis
 ## ⚙️ Fonctionnalités mises en œuvre
 
 ### Commutation et routage
-- VLAN 10, 20, 30, 50, 99 sur l'accès et la distribution ; trunks 802.1Q ; EtherChannel statique entre les distributions
-- Routage inter-VLAN par **SVI** sur A-DIST1 et A-DIST2
+- VLAN 10, 20, 30, 40, 50, 99 sur l'accès et la distribution ; trunks 802.1Q ; EtherChannel
+- Routage inter-VLAN par **SVI** sur les distributions
 - **OSPF** (processus 1, zone 0) sur tous les équipements de niveau 3, interfaces utilisateurs passives
 - Route par défaut vers pfSense diffusée dans OSPF (`default-information originate`)
-- pfSense : route de retour 10.1.0.0/16, NAT sortant, résolveur DNS autorisé pour le site
+- pfSense : route de retour vers le bloc du site, NAT sortant, résolveur DNS
+
+### Interconnexion des sites
+- Opérateur simulé entre les deux pare-feu
+- **VPN IPsec IKEv2** site à site entre FRW-A et FRW-B, règles de passage sur l'interface IPsec
+- Validé de bout en bout (poste VLAN 40 du siège ↔ poste VLAN 40 de l'agence)
 
 ### Qualité de service (DiffServ)
 
 | Classe | Critère | DSCP | Traitement sur R1/R2 |
 |---|---|---|---|
-| VOIX | UDP 16384–32767 (RTP) | EF (46) | File prioritaire, 25 % max |
-| SIGNALISATION | UDP/TCP 5060-5061 (SIP) | CS3 (24) | 5 % garantis |
-| GESTION | SNMP, syslog, SSH, Wazuh | CS2 (16) | 10 % garantis |
-| WEB | TCP 80, 443 | AF21 (18) | 20 % garantis |
-| TRANSFERTS | FTP, TFTP | AF11 (10) | 10 % garantis |
+| VOIX | UDP 16384–32767 (RTP) | EF (46) | File prioritaire (LLQ) |
+| SIGNALISATION | UDP/TCP 5060-5061 (SIP) | CS3 (24) | Bande passante garantie |
+| GESTION | SNMP, syslog, SSH | CS2 (16) | Bande passante garantie |
+| WEB | TCP 80, 443 | AF21 (18) | Bande passante garantie |
+| TRANSFERTS | FTP, TFTP | AF11 (10) | Bande passante garantie |
 | BEST EFFORT | Reste du trafic | 0 | Partage équitable |
 
-- **Classification et marquage** en entrée des SVI de la distribution (ACL étendues + policy-map)
-- **Files d'attente** LLQ/CBWFQ en sortie de R1/R2, dans une mise en forme à 2 Mb/s pour créer une congestion contrôlée
-- Validation prévue avec **Ostinato** (6 flux simultanés), **iperf3** (gigue, pertes) et **Wireshark** (I/O Graphs par DSCP)
+- **Classification et marquage** en entrée des SVI de la distribution (`MARQUAGE-DSCP`)
+- **Files d'attente** LLQ/CBWFQ (`FILES-QOS`) imbriquées dans une mise en forme (`LIMITE-2M`) sur R1/R2, pour créer une congestion contrôlée
+- **Test réalisé** avec Ostinato (6 flux simultanés) : avec QoS, **0 % de perte** pour la voix, la signalisation, la gestion et le web, les pertes étant absorbées par le best effort et les transferts. Comparaison avec une politique sans QoS (`LIMITE-2M-SANS-QOS`)
 
 ### Supervision
-- **SNMPv2c** en lecture seule sur tous les équipements, restreint au VLAN SUPERVISION par ACL
-- **Nagios Core** : disponibilité (ping), uptime SNMP, état de 31 liens critiques, CPU des équipements Cisco ; dépendances parent/enfant pour distinguer DOWN et UNREACHABLE
+- **SNMPv2c** en lecture seule sur les équipements
+- **Nagios Core** : disponibilité, uptime, état des liens critiques, CPU ; dépendances parent/enfant (DOWN / UNREACHABLE) ; **alertes e-mail** via Postfix relayé par Gmail
 - **Cacti** : graphes de trafic des interfaces et de CPU
+- **Prometheus + snmp_exporter** (module `cisco_qos` basé sur la CISCO-CLASS-BASED-QOS-MIB) et **Grafana** : débit, rejets et taux de perte **par classe de service**
+
+### Sécurité et détection
+- **DMZ** sur FRW-A hébergeant un lab WordPress vulnérable
+- **FreeRADIUS** : authentification AAA centralisée des équipements Cisco, avec repli sur les comptes locaux
+- **Suricata** (NIDS) sur les interfaces LAN et WAN de FRW-A : détection des scans de services et des attaques web (nikto)
 
 ---
 
@@ -145,10 +182,10 @@ Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens exis
 |---|---|
 | Émulation | GNS3, GNS3 VM, VMware Fusion, Dynamips |
 | Équipements | Cisco IOS (c3725 + NM-16ESW), pfSense CE 2.7.2 |
-| Systèmes | Kali Linux, Ubuntu Server |
-| Supervision | SNMPv2c, Nagios Core 4.4, Cacti 1.2 |
-| Trafic et QoS | Ostinato, iperf3, Wireshark, tshark |
-| Sécurité (à venir) | Suricata, Wazuh, FreeRADIUS |
+| Systèmes | Kali Linux, Ubuntu Server, Docker |
+| Supervision | SNMPv2c, Nagios Core 4.4, Cacti 1.2, Prometheus, snmp_exporter, node_exporter, Grafana, Postfix |
+| Trafic et QoS | Ostinato, Wireshark, tshark |
+| Sécurité | IPsec IKEv2, FreeRADIUS, Suricata, Wazuh (à venir) |
 | DevOps | Git, GitHub Actions, Conventional Commits, SemVer |
 
 ---
@@ -157,17 +194,23 @@ Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens exis
 
 ```text
 .
-├── topology/              # Projet GNS3 (.gns3) et captures du schéma
-├── configs/               # Configurations exportées des équipements
-│   ├── routers/           #   R1, R2, A-SW1
-│   ├── switches/          #   A-CORE*, A-DIST*, A-ACC*
-│   ├── pfsense/           #   Sauvegarde config.xml (secrets retirés)
-│   └── servers/           #   Nagios (conf.d), netplan, etc.
-├── automation/            # Scripts Ansible et Python (export des configs, tests)
-├── docs/                  # Plan d'adressage, rapport, captures, schémas
+├── topology/                  # Projet GNS3 (.gns3) et captures du schéma
+├── configs/
+│   ├── site1/                 # Siège
+│   │   ├── routeurs/          #   R1, R2
+│   │   ├── commutateurs/      #   A-SW1, A-CORE*, A-DIST*, A-ACC*
+│   │   ├── postes/            #   Postes VPCS (voix, utilisateurs)
+│   │   ├── parefeu/           #   Sauvegarde config.xml de FRW-A (secrets masqués)
+│   │   ├── Serveurs/
+│   │   │   ├── Supervision/   #   nagios, prometheus, grafana, freeradius, postfix, sonde, réseau
+│   │   │   └── DMZ/           #   netplan, docker-ps, README du lab
+│   │   ├── qos/               #   Scénarios de trafic Ostinato (.ostm)
+│   │   └── preuves/           #   Journaux Suricata exportés
+│   └── site2/                 # Agence (à venir)
+├── docs/                      # Plan d'adressage, rapport, captures, schémas
 ├── .github/
-│   └── workflows/         # CI (validation, lint, secrets) et release
-├── .gitignore             # Images IOS/QEMU, disques de VM, captures lourdes
+│   └── workflows/             # CI (validation, secrets) et release
+├── .gitignore                 # Images IOS/QEMU, disques de VM, captures lourdes
 └── README.md
 ```
 
@@ -186,12 +229,13 @@ Bloc du site : **10.1.0.0/16**, découpé en sous-réseaux /24 (VLAN, liens exis
 
 ### Lancement
 ```bash
-git clone https://github.com/<utilisateur>/<depot>.git
-cd <depot>
+git clone https://github.com/YannickWend/grs-hids-nids.git
+cd grs-hids-nids
 ```
 1. Ouvrir `topology/*.gns3` dans GNS3 (adapter le chemin des VM VMware si nécessaire).
 2. Associer les modèles GNS3 aux images locales (c3725, VM).
 3. Démarrer les nœuds ; les configurations de référence sont dans `configs/`.
+4. Remplacer les valeurs masquées (`<SNMP_COMMUNITY>`, `<PASSWORD>`, `<PSK>`…) par les vôtres avant de réimporter une configuration.
 
 ### Vérifications
 | Test | Commande / accès | Résultat attendu |
@@ -199,8 +243,11 @@ cd <depot>
 | Voisins OSPF | `show ip ospf neighbor` | Tous en `FULL` |
 | Route par défaut | `show ip route` | `O*E2 0.0.0.0/0` |
 | Sortie Internet | `ping 1.1.1.1` depuis la Kali | Réponses |
+| VPN inter-sites | `ping 10.2.40.11` depuis un poste du siège | Réponses, tunnel actif dans **Status → IPsec** |
 | Supervision | `http://10.1.50.20/nagios4` | Hôtes UP, services OK |
 | Graphes | `http://10.1.50.20/cacti` | Courbes de trafic |
+| Métriques QoS | `http://10.1.50.20:3000` (Grafana) | Débit et pertes par classe |
+| Lab DMZ | `http://10.1.200.10:31338` | Site WordPress |
 
 ---
 
@@ -233,7 +280,6 @@ Les messages de commit suivent **[Conventional Commits](https://www.conventional
 | Vérification | Objectif |
 |---|---|
 | Validation JSON du `.gns3` | Détecter un projet GNS3 corrompu avant la fusion |
-| Lint Ansible / Python | Garder des scripts propres et cohérents |
 | Détection de secrets | Bloquer les mots de passe et communautés SNMP en clair |
 | *(à venir)* Batfish | Valider la logique réseau (routage, ACL) à partir des configs |
 
@@ -248,30 +294,28 @@ Les messages de commit suivent **[Conventional Commits](https://www.conventional
 | Version | Contenu | État |
 |---|---|---|
 | **v0.1.0** | Réseau de base : VLAN, trunks, EtherChannel, routage inter-VLAN, OSPF, accès Internet | ✅ Terminé |
-| **v0.2.0** | QoS DiffServ : classification, marquage, files d'attente, tests Ostinato/iperf3/Wireshark | 🔄 Configuré, tests à faire |
-| **v0.3.0** | Supervision : Nagios (KPI, état des liens, CPU), Cacti, alertes e-mail, tests de panne | 🔄 En cours |
-| **v0.4.0** | Sécurité : ACL inter-VLAN, SSH, RADIUS, durcissement | ⏳ À faire |
-| **v0.5.0** | Détection d'intrusion : Suricata (NIDS), Wazuh (HIDS), centralisation des logs | ⏳ À faire |
-| **v1.0.0** | Projet complet : rapport, démo, documentation finale | ⏳ À faire |
+| **v0.2.0** | QoS DiffServ : classification, marquage, files d'attente, test avec et sans QoS | ✅ Terminé |
+| **v0.3.0** | Supervision : Nagios (KPI, liens, CPU, alertes e-mail), Cacti, Prometheus/Grafana | ✅ Terminé |
+| **v0.4.0** | Site 2 et interconnexion : réseau de l'agence, opérateur simulé, VPN IPsec | ✅ Terminé |
+| **v0.5.0** | Sécurité : RADIUS sur tous les équipements, SSH, ACL inter-VLAN, durcissement | 🔄 En cours (RADIUS sur R1) |
+| **v0.6.0** | Détection d'intrusion : Suricata (NIDS), Wazuh (HIDS), centralisation des logs | 🔄 En cours (Suricata) |
+
+---
+
+## ⚠️ Limites connues
+
+- La configuration de Cacti réside dans sa base de données et n'est pas versionnée ; elle est décrite dans la documentation.
+- Les configurations du site 2 restent à ajouter au dépôt.
 
 ---
 
 ## 🔐 Sécurité du dépôt
 
-- Aucun mot de passe, communauté SNMP ou clé n'est versionné en clair : les configurations exportées sont **nettoyées** avant commit (valeurs remplacées par des variables).
-- Les sauvegardes pfSense (`config.xml`) sont expurgées de leurs secrets.
+- Aucun mot de passe, communauté SNMP ou clé n'est versionné en clair : les fichiers sont **nettoyés** avant commit par le script `nettoyer-secrets.py`, qui remplace chaque valeur par un marqueur (`<PASSWORD>`, `<SNMP_COMMUNITY>`, `<RADIUS_SECRET>`, `<PSK>`, `<GMAIL_APP_PASSWORD>`…).
+- Les sauvegardes pfSense (`config.xml`) sont expurgées de leurs secrets (PSK IPsec, hash des comptes, communauté SNMP).
 - La détection de secrets de la CI bloque toute Pull Request qui en contiendrait.
 
 ---
-
-## 👤 Auteur et encadrement
-
-| | |
-|---|---|
-| **Réalisé par** | *Nom de l'étudiant / binôme* |
-| **Encadrante** | I. Elloumi |
-| **Établissement** | École Nationale d'Ingénieurs de Tunis — Université de Tunis El Manar |
-| **Module** | Gestion de Réseaux et de Services & Cloud Monitoring |
 
 <div align="center">
 

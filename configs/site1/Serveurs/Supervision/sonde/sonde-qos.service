@@ -1,0 +1,9 @@
+[Unit]
+Description=Sonde RTT QoS (voix / best effort) pour Prometheus
+After=network.target
+[Service]
+ExecStart=/usr/local/bin/sonde-qos.sh
+Restart=always
+User=root
+[Install]
+WantedBy=multi-user.target
