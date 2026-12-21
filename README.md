@@ -49,7 +49,7 @@ Il consiste à construire, sous GNS3, le réseau d'une entreprise à **deux site
 | **Qualité de service** | Différenciation du trafic par DiffServ : classification, marquage DSCP, files d'attente, mise en forme |
 | **Supervision** | Collecte SNMP, disponibilité et KPI avec Nagios (alertes e-mail), graphes avec Cacti, métriques QoS par classe avec Prometheus et Grafana |
 | **Sécurité** | Pare-feu pfSense, DMZ, authentification centralisée RADIUS, ACL, administration sécurisée |
-| **Détection d'intrusion** | NIDS Suricata sur le pare-feu, cible vulnérable en DMZ, HIDS Wazuh |
+| **Détection d'intrusion** | NIDS Suricata sur le pare-feu, cible vulnérable en DMZ, HIDS Wazuh, centralisation des journaux avec ELK |
 
 En parallèle, le dépôt sert de terrain d'apprentissage pour **Git, GitHub Actions, le versionnement sémantique et les releases**.
 
@@ -173,6 +173,8 @@ Bloc du siège : **10.1.0.0/16** ; bloc de l'agence : **10.2.0.0/16** (même dé
 - **DMZ** sur FRW-A hébergeant un lab WordPress vulnérable
 - **FreeRADIUS** : authentification AAA centralisée des équipements Cisco, avec repli sur les comptes locaux
 - **Suricata** (NIDS) sur les interfaces LAN et WAN de FRW-A : détection des scans de services et des attaques web (nikto)
+- **Wazuh** (HIDS) : surveillance d'intégrité des fichiers en temps réel (ajout, modification, suppression) et détection de force brute SSH par corrélation des échecs d'authentification
+- **ELK** (Elasticsearch, Logstash, Kibana) : centralisation des journaux de pfSense (syslog UDP 5514, découpage grok), exploration dans Kibana et tableaux de bord Grafana
 
 ---
 
@@ -185,7 +187,8 @@ Bloc du siège : **10.1.0.0/16** ; bloc de l'agence : **10.2.0.0/16** (même dé
 | Systèmes | Kali Linux, Ubuntu Server, Docker |
 | Supervision | SNMPv2c, Nagios Core 4.4, Cacti 1.2, Prometheus, snmp_exporter, node_exporter, Grafana, Postfix |
 | Trafic et QoS | Ostinato, Wireshark, tshark |
-| Sécurité | IPsec IKEv2, FreeRADIUS, Suricata, Wazuh (à venir) |
+| Sécurité | IPsec IKEv2, FreeRADIUS, Suricata, Wazuh |
+| Journaux | Elasticsearch, Logstash, Kibana 7.17 (Docker Compose) |
 | DevOps | Git, GitHub Actions, Conventional Commits, SemVer |
 
 ---
@@ -203,7 +206,9 @@ Bloc du siège : **10.1.0.0/16** ; bloc de l'agence : **10.2.0.0/16** (même dé
 │   │   ├── parefeu/           #   Sauvegarde config.xml de FRW-A (secrets masqués)
 │   │   ├── Serveurs/
 │   │   │   ├── Supervision/   #   nagios, prometheus, grafana, freeradius, postfix, sonde, réseau
-│   │   │   └── DMZ/           #   netplan, docker-ps, README du lab
+│   │   │   ├── DMZ/           #   netplan, docker-ps, README du lab
+│   │   │   ├── Wazuh/         #   ossec.conf du manager, README
+│   │   │   └── ELK/           #   docker-compose, logstash, elasticsearch, kibana
 │   │   ├── qos/               #   Scénarios de trafic Ostinato (.ostm)
 │   │   └── preuves/           #   Journaux Suricata exportés
 │   └── site2/                 # Agence (à venir)
@@ -298,7 +303,7 @@ Les messages de commit suivent **[Conventional Commits](https://www.conventional
 | **v0.3.0** | Supervision : Nagios (KPI, liens, CPU, alertes e-mail), Cacti, Prometheus/Grafana | ✅ Terminé |
 | **v0.4.0** | Site 2 et interconnexion : réseau de l'agence, opérateur simulé, VPN IPsec | ✅ Terminé |
 | **v0.5.0** | Sécurité : RADIUS sur tous les équipements, SSH, ACL inter-VLAN, durcissement | 🔄 En cours (RADIUS sur R1) |
-| **v0.6.0** | Détection d'intrusion : Suricata (NIDS), Wazuh (HIDS), centralisation des logs | 🔄 En cours (Suricata) |
+| **v0.6.0** | Détection d'intrusion : Suricata (NIDS), Wazuh (HIDS), centralisation des logs (ELK) | ✅ Terminé |
 
 ---
 
