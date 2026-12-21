@@ -1,0 +1,5 @@
+elk-kibana-1	docker.elastic.co/kibana/kibana:7.17.25	Exited (0) 7 days ago
+elk-grafana-1	grafana/grafana:latest	Exited (0) 7 days ago
+elk-logstash-1	docker.elastic.co/logstash/logstash:7.17.25	Exited (0) 7 days ago
+elk-elasticsearch-1	docker.elastic.co/elasticsearch/elasticsearch:7.17.25	Exited (143) 7 days ago
+dreamy_albattani	6f519a814403	Exited (100) 4 weeks ago
